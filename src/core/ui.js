@@ -26,7 +26,7 @@ export const UI = {
       sub: $('subtitle'), speaker: document.querySelector('#subtitle .speaker'), text: document.querySelector('#subtitle .text'),
       prompt: $('prompt'), keys: $('keys'), marker: $('marker'), markerLabel: document.querySelector('#marker .mk-label'),
       labels: $('labels'), card: $('card'), cardT1: document.querySelector('#card .t1'), cardT2: document.querySelector('#card .t2'),
-      fade: $('fade'), term: $('terminal'), gate: $('gatepanel'), boot: $('boot'),
+      inter: $('interact'), interP: document.querySelector('#interact .p'), interT: document.querySelector('#interact span'), vit: $('vitals'), st: document.querySelector('#vitals .st i'), hp: document.querySelector('#vitals .hp i'), fc: $('forecast'), fcH: document.querySelector('#forecast .fh span'), fcC: document.querySelector('#forecast canvas'), toastEl: $('toast'), fade: $('fade'), term: $('terminal'), gate: $('gatepanel'), boot: $('boot'),
     };
     this.zhVoice = null;
     if ('speechSynthesis' in window) {
@@ -145,6 +145,15 @@ export const UI = {
     g.innerHTML = html; g.classList.add('show');
   },
 
+  interact(label, k = -1) {
+    const e = this.el.inter; if (!label) { if (this._il) { e.classList.remove('show'); this._il = null; } return; }
+    if (label !== this._il) { this.el.interT.innerHTML = (k >= 0 ? '长按 · ' : '') + label; this._il = label; e.classList.add('show'); }
+    e.classList.toggle('hold', k >= 0); this.el.interP.style.strokeDashoffset = String(125.7 * (1 - Math.max(0, k)));
+  },
+  vitals(st, hp) { const s = st < 0.985, h = hp < 0.985; this.el.vit.classList.toggle('show', s || h); this.el.st.style.width = st * 100 + '%'; this.el.hp.style.width = hp * 100 + '%'; this.el.st.parentNode.classList.toggle('low', st < 0.25); this.el.hp.parentNode.classList.toggle('low', hp < 0.4); },
+  toast(t, cls = '') { const d = document.createElement('div'); d.className = cls; d.innerHTML = t; this.el.toastEl.appendChild(d); requestAnimationFrame(() => d.classList.add('on')); setTimeout(() => { d.classList.remove('on'); setTimeout(() => d.remove(), 500); }, 3600); },
+  forecast(on) { this.el.fc.classList.toggle('show', !!on); },
+
   marker(pos, label = '') { this._marker = pos ? { pos, label } : null; this.el.markerLabel.textContent = label; },
   labels(list) {
     this._labels = list || [];
@@ -185,6 +194,6 @@ export const UI = {
     if (this._say && 'speechSynthesis' in window) speechSynthesis.cancel();
     this._say = null;
     this.el.sub.className = ''; this.prompt(null); this.setObjective(''); this.setEra(''); this.setSunLine(''); this.setTemp(null);
-    this.setStat(''); this.setKeys([]); this.terminal(null); this.gate(null); this.marker(null); this.labels([]);
+    this.setStat(''); this.setKeys([]); this.terminal(null); this.gate(null); this.marker(null); this.labels([]); this.interact(null); this.forecast(false); this.el.vit.classList.remove('show'); this.el.toastEl.innerHTML = '';
   },
 };

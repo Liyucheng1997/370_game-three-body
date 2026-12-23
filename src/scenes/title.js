@@ -11,10 +11,7 @@ export class TitleScene {
   }
   async init() {
     const S = this.scene;
-    this.sky = new Sky();
-    const u = this.sky.uniforms;
-    u.uZenith.value.setRGB(0.001, 0.0015, 0.005); u.uHorizon.value.setRGB(0.012, 0.008, 0.01); u.uGround.value.setRGB(0, 0, 0);
-    u.uStars.value = 1.2; u.uDust.value = 0;
+    this.sky = new Sky({ space: true }); this.sky.params.stars = 1;
     S.add(this.sky.mesh);
     this.sim = new ThreeBodySim(0.03, true);
     const cols = [new THREE.Color(1.0, 0.6, 0.3), new THREE.Color(1.0, 0.9, 0.7), new THREE.Color(0.7, 0.8, 1.0)];
@@ -70,5 +67,5 @@ export class TitleScene {
     this.pl.position.copy(c.multiplyScalar(1 / 3));
     this.sky.update(cam, t);
   }
-  dispose() { disposeTree(this.scene); }
+  dispose() { disposeTree(this.scene); this.sky.dispose(); }
 }

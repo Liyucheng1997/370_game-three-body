@@ -250,7 +250,7 @@ void main(){
   vec4 mv = viewMatrix * vec4(wpos, 1.);
   gl_Position = projectionMatrix * mv;
   float diff = aPart > .5 && aPart < 1.5 ? abs(dot(normalize(n), uSunDir)) : max(dot(normalize(n), uSunDir), 0.);
-  vCol = col * (uAmb + uSunCol * diff);
+  float hemi = .62 + .38 * normalize(n).y; float aoB = mix(.45, 1., smoothstep(.0, 1.5, position.y)); vCol = col * (.82 + .36 * hash12(cell * 5.7 + aPart)) * (uAmb * hemi * aoB * 1.15 + uSunCol * diff * mix(.6, 1., aoB));
   float dist = length(mv.xyz);
   vFog = 1. - exp(-uFogDen * uFogDen * dist * dist);
   vAlpha = 1.;
@@ -308,7 +308,7 @@ void main(){ gl_FragColor = vec4(mix(vCol, uFogCol, vFog), 1.); }`;
 
 const PLANE_VS = /* glsl */`varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const PLANE_FS = FIELD_GLSL + /* glsl */`
-varying vec3 vW;
+varying vec3 vW; float gShade = 1.;
 void main(){
   vec2 wp = vW.xz;
   vec2 cell = floor(wp / CELL);
@@ -332,10 +332,14 @@ void main(){
   float gn = fbm(wp * .02) * .6 + vnoise(wp * .4) * .4;
   vec3 ground = vec3(.24, .2, .16) * (.75 + .5 * gn);
   if (pres < .5) ground = vec3(.5, .42, .3) * (.85 + .3 * gn);   // 通道：被踩实的黄土
+  /* 士兵投在地上的影子：沿太阳方向查邻格是否有人 */
+  { vec2 sd = uSunDir.xz / max(uSunDir.y, .25); float sh = 0.;
+    for (int i = 0; i < 5; i++) { float hgt = .25 + float(i) * .62; vec2 q = (wp + sd * hgt) / CELL, qc = floor(q); float pp; if (i == 0 || qc != cell) { fieldProb(qc, uTime, pp); } else pp = pres; vec2 qf = (fract(q) - .5) * CELL; float w = i > 3 ? .5 : .24; sh = max(sh, pp * smoothstep(w + .12 + px * 1.2, w - .06, length(qf * vec2(1., 1.25))) * step(.999, assembleK(qc, (qc + .5) * CELL)) * (uLift > 0. ? step(uLift, liftDelay((qc + .5) * CELL, hash12(qc * 3.1))) : 1.)); }
+    float base = pres * smoothstep(.7, .1, length(f * CELL)) * .5 * step(.999, assembleK(cell, (cell + .5) * CELL)); gShade = 1. - max(sh * .72, base) * (1. - lod * .45); }
   vec3 flagC = mix(vec3(.86, .83, .76), vec3(.012), val);
   vec3 c = mix(ground, vec3(.07, .055, .045) * (.85 + .3 * r), body * vis);
   c = mix(c, flagC, dotM * vis);
-  c *= uAmb + uSunCol * max(uSunDir.y, 0.) * .85;
+  c *= uAmb + uSunCol * max(uSunDir.y, 0.) * .85 * gShade;
   float dist = length(cameraPosition - vW);
   float fg = 1. - exp(-uFogDen * uFogDen * dist * dist);
   gl_FragColor = vec4(mix(c, uFogCol, fg), 1.);

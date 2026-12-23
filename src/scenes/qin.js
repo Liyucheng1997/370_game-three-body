@@ -9,7 +9,7 @@ import { ThreeBodySim } from '../world/threebody.js';
 import { QinShiHuang } from '../models/qin.js';
 import { Humanoid } from '../models/humanoid.js';
 import { FlagSoldier } from '../models/soldier.js';
-import { buildPyramid, buildTripod, buildBanner } from '../models/structures.js';
+import { Mat, buildPyramid, buildTripod, buildBanner } from '../models/structures.js';
 
 const TOP = 80;               // 金字塔顶平台高度
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -27,12 +27,7 @@ function heightAt(x, z) {
   h += smoothstep(5200, 9500, r) * (Math.abs(fbm2(x * 0.0007 + 3, z * 0.0007, 5)) * 1500 + 200);
   return h;
 }
-function colorAt(x, z, h) {
-  const n = fbm2(x * 0.01, z * 0.01, 3);
-  const rock = smoothstep(80, 600, h);
-  return [0.6 + n * 0.1, 0.46 + n * 0.08, 0.32 + n * 0.06].map((v, i) => lerp(v, [0.42, 0.38, 0.36][i], rock) * 1.7);
-}
-
+function splatAt(x, z) { const front = smoothstep(60, 100, z) * smoothstep(6300, 6200, z) * smoothstep(3300, 3100, Math.abs(x)); return [0.2, 0.35 * front, 0, front * 0.8]; }
 const GATES = [
   { id: 'AND', name: '与门', fn: (a, b) => a & b, say: '与门：两个入口都举黑旗，出口才举黑旗。' },
   { id: 'OR', name: '或门', fn: (a, b) => a | b, say: '或门：只要有一个入口举黑旗，出口就举黑旗。' },
@@ -44,7 +39,6 @@ export class QinScene {
   constructor(game) {
     this.game = game;
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(0x000000, 0.00008);
     this.cine = true;
     this.flags = {};
     this.liftT = 0;
@@ -65,21 +59,19 @@ export class QinScene {
     cam.near = 0.5; cam.far = 40000; cam.updateProjectionMatrix();
     this.sky = new Sky();
     S.add(this.sky.mesh);
-    this.terrain = new Terrain({ size: 22000, segs: 260, height: heightAt, color: colorAt, detailRepeat: 0.6 });
+    this.terrain = new Terrain({ size: 22000, segs: 420, height: heightAt, splat: splatAt, dense: 0.05, scale: 0.42, center: [0, 60] });
     S.add(this.terrain.mesh);
 
     this.sun = new THREE.DirectionalLight(0xffffff, 3);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.set(4096, 4096); this.sun.shadow.radius = 2;
     const sc = this.sun.shadow.camera; sc.left = -75; sc.right = 75; sc.top = 75; sc.bottom = -75; sc.near = 1; sc.far = 900;
     this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.05;
     S.add(this.sun, this.sun.target);
-    this.hemi = new THREE.HemisphereLight(0x8899bb, 0x403020, 0.8);
-    S.add(this.hemi);
 
     // 金字塔
-    this.pyramid = buildPyramid({ base: 170, height: TOP, levels: 10, top: 34, unit: 5 });
-    S.add(this.pyramid);
+    this.pyramid = buildPyramid({ base: 170, height: TOP, levels: 10, top: 34 });
+    S.add(this.pyramid); const deck = new THREE.Mesh(new THREE.BoxGeometry(33.4, 0.12, 33.4), Mat.pave({ scale: 0.2 })); deck.position.y = TOP - 0.055; deck.receiveShadow = true; S.add(deck); await this.game.tick?.(0.3);
 
     // 人列计算机
     this.army = new Army();
@@ -90,7 +82,7 @@ export class QinScene {
     this.qin = new QinShiHuang(26);
     this.qin.root.position.set(0, TOP, -9);
     S.add(this.qin.root);
-    this.qinLight = new THREE.SpotLight(0xffe2c0, 11000, 140, 0.42, 0.7, 2);
+    this.qinLight = new THREE.SpotLight(0xffe2c0, 5200, 140, 0.42, 0.7, 2);
     this.qinLight.position.set(0, TOP + 6, 48);
     this.qinLight.target.position.set(0, TOP + 40, -9);
     this.qinLight.castShadow = false;
@@ -108,11 +100,11 @@ export class QinScene {
     for (const x of [-70, 70]) { const b = buildBanner('秦', 60, 9, 22); b.position.set(x, 0, 92); S.add(b); this.banners.push(b); }
 
     // 牛顿、冯·诺伊曼
-    this.newton = new Humanoid({ style: 'coat', robe: '#4a3426', trim: '#2a1c12', inner: '#3a2a1e', skin: '#e0b898', hair: '#a8a298', hat: 'wig', iris: '#4a5a6a', face: { jaw: 0.72, nose: 1.35, cheek: 0.9, brow: 1.1, lips: 0.85, chin: 1.1, age: 0.6 } });
+    await this.game.tick?.(0.6); this.newton = new Humanoid({ seed: 41, style: 'coat', robe: '#4a3426', trim: '#2a1c12', inner: '#3a2a1e', skin: '#e0b898', hair: '#a8a298', hat: 'wig', iris: '#4a5a6a', face: { jaw: 0.72, nose: 1.35, cheek: 0.9, brow: 1.1, lips: 0.85, chin: 1.1, age: 0.6 } });
     this.newton.root.position.set(-4.6, TOP, 6.5);
-    this.neumann = new Humanoid({ style: 'suit', robe: '#2c2e33', trim: '#1a1b1e', skin: '#e2b896', hair: '#2a2420', hat: 'none', face: { jaw: 0.9, cheek: 1.25, nose: 0.9, lips: 1.1, chin: 0.8, age: 0.3, w: 0.78 } });
+    await this.game.tick?.(0.8); this.neumann = new Humanoid({ seed: 42, style: 'suit', robe: '#2c2e33', trim: '#1a1b1e', skin: '#e2b896', hair: '#2a2420', hat: 'none', face: { jaw: 0.9, cheek: 1.25, nose: 0.9, lips: 1.1, chin: 0.8, age: 0.3, w: 0.78 } });
     this.neumann.root.position.set(4.6, TOP, 6.5);
-    for (const h of [this.newton, this.neumann]) { h.root.lookAt(0, TOP, 3); S.add(h.root); }
+    for (const h of [this.newton, this.neumann]) { h.root.lookAt(0, TOP, 3); S.add(h.root); h.near = true; h.setLod(true); }
 
     // 逻辑门士兵
     this.gateSoldiers = [new FlagSoldier(1), new FlagSoldier(2), new FlagSoldier(3)];
@@ -123,33 +115,22 @@ export class QinScene {
     S.add(this.pfx.points);
 
     const fp = this.game.fp;
-    fp.groundFn = () => TOP;
+    fp.groundFn = () => TOP; fp.surfaceFn = () => 'stone'; fp.colliders = [...this.tripods.map(t => ({ x: t.position.x, z: t.position.z, r: 1.7 }))];
     fp.boundFn = p => { p.x = clamp(p.x, -15.5, 15.5); p.z = clamp(p.z, -2.5, 15.5); };
     this.drawDisplay('idle');
     this._applyLight(0);
   }
 
   /* ---------------- 天空与光照 ---------------- */
-  _applyLight(dt) {
-    const s = this.sky.suns, d = this.doomK;
-    s[0].dir.copy(this.sunDir); s[0].size = 0.034; s[0].intensity = 1 * (1 - d * 0.3); s[0].color.setRGB(1, 0.92, 0.8);
-    const main = d > 0.5 ? s[1].dir : this.sunDir;
-    const a = atmosphere({ sunDir: main, sunInt: 1 + d * 0.5, heat: d * 0.9, extraLight: d * 2.5 }, this.atm);
-    const u = this.sky.uniforms;
-    u.uZenith.value.copy(a.zenith); u.uHorizon.value.copy(a.horizon); u.uGround.value.copy(a.ground);
-    u.uStars.value = 0; u.uDust.value = 0.6 + d;
-    this.scene.fog.color.copy(a.fog);
-    this.scene.fog.density = lerp(0.00008, 0.00018, d);
-    this.sun.color.copy(a.lightColor);
-    this.sun.intensity = a.lightInt;
-    this.sun.position.set(0, TOP, 0).addScaledVector(main, 400);
-    this.sun.target.position.set(0, TOP, 0);
-    this.hemi.color.copy(a.hemiSky); this.hemi.groundColor.copy(a.hemiGround); this.hemi.intensity = a.hemiInt + 0.2;
-    this.game.engine.renderer.toneMappingExposure = lerp(1.0, 0.7, d);
-    const L = this.light;
-    L.dir.copy(main); L.color.copy(a.lightColor); L.intensity = a.lightInt;
-    L.amb.copy(a.hemiSky).multiplyScalar(0.38 * (a.hemiInt + 0.2)).add(new THREE.Color(0.03, 0.025, 0.02));
-    L.fogColor.copy(a.fog); L.fogDensity = this.scene.fog.density;
+  _applyLight() {
+    const s = this.sky.suns, d = this.doomK, eng = this.game.engine, A = eng.air, cam = eng.camera.position;
+    s[0].dir.copy(this.sunDir); s[0].size = 0.034; s[0].intensity = 1 - d * 0.3; s[0].color.setRGB(1, 0.93, 0.83);
+    const mi = d > 0.5 ? 1 : 0, main = s[mi].dir, a = atmosphere(this.sky, { heat: d * 0.85, cloud: lerp(0.46, 0.22, d), main: mi }, this.atm);
+    // 高空鸟瞰时空气更通透，近地时有薄尘
+    A.density = lerp(0.00013, 0.00016, d); A.height = 700; A.ground = 0; A.dust = 0.03 + d * 0.08; A.dustCol.setRGB(0.6, 0.42, 0.26).multiplyScalar(0.35 + a.lightInt * 0.14); A.sun = main; A.sunCol.copy(a.lightColor); A.shaft = lerp(0.3, 0.7, d);
+    this.sun.color.copy(a.lightColor); this.sun.intensity = a.lightInt; this.sun.position.set(0, TOP, 0).addScaledVector(main, 400); this.sun.target.position.set(0, TOP, 0);
+    eng.renderer.toneMappingExposure = 0.95 * a.stop; void cam;
+    const L = this.light; L.dir.copy(main); L.color.copy(a.lightColor); L.intensity = a.lightInt; L.amb.copy(a.amb).multiplyScalar(0.62).add(this.sky.uniforms.uGroundLit.value.clone().multiplyScalar(0.12)); L.fogDensity = 0;
   }
 
   /* ---------------- 显示阵列（每个像素是一名士兵） ---------------- */
@@ -217,7 +198,7 @@ export class QinScene {
 
   onKey(code) {
     const s = this.gate;
-    if (code === 'Space') UI.skip();
+    if (code === 'Space') { if (UI._say) UI.skip(); else if (!this.cine) this.game.fp.jump(); }
     if (this.flags.gateOn) {
       if (code === 'Digit1' || code === 'Numpad1') { s.a ^= 1; s.tries++; this.game.audio.flagSnap(); this._setGate(); }
       if (code === 'Digit2' || code === 'Numpad2') { s.b ^= 1; s.tries++; this.game.audio.flagSnap(); this._setGate(); }
@@ -470,8 +451,8 @@ export class QinScene {
       }
       this.doomK = sunK;
       g.engine.fx.uHaze.value = sunK;
-      g.engine.bloom.strength = lerp(0.6, 0.22, sunK);
-      g.engine.fx.uAberr.value = 0.0025 + sunK * 0.004;
+      g.engine.bloom.strength = lerp(0.3, 0.5, sunK);
+      g.engine.fx.uAberr.value = 0.0008 + sunK * 0.0016;
       if (sunK > 0.3 && this.liftT === 0) g.engine.shake = 0.06 * sunK;
     }
     this._applyLight(dt);
@@ -534,10 +515,11 @@ export class QinScene {
       g.input.consumeMouse();
     }
 
+    if (g.fp.hands) g.fp.hands.root.visible = !this.cine && !this.bird;
     // 角色动画
     Q.update(dt, t, this.flags.doom ? 2 : 1);
     for (const h of [this.newton, this.neumann]) {
-      h.animate(dt, false);
+      h.look = this.liftT ? null : cam.position; h.setAct(h.gesture > 0 ? null : 'folded'); h.gestureK = lerp(h.gestureK || 0, h.gesture, Math.min(1, dt * 4)); const g0 = h.gesture; h.gesture = h.gestureK; h.animate(dt, false); h.gesture = g0;
       if (!this.liftT) { const p = h.root.position; h.root.rotation.y = Math.atan2(cam.position.x - p.x, cam.position.z - p.z); }
     }
     this.gateSoldiers.forEach(s => s.update(dt, t));
@@ -556,7 +538,7 @@ export class QinScene {
   dispose() {
     clearInterval(this._drums);
     this.army.dispose();
-    disposeTree(this.scene);
+    disposeTree(this.scene); this.sky.dispose();
     UI.labels([]);
     const cam = this.game.engine.camera;
     cam.near = 0.1; cam.updateProjectionMatrix();

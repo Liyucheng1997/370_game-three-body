@@ -2,18 +2,21 @@ import { Engine } from './core/engine.js';
 import { Input, FirstPerson } from './core/input.js';
 import { UI } from './core/ui.js';
 import { AudioFX } from './core/audio.js';
+import { Hands } from './models/hands.js';
 import { Sched, wait } from './core/utils.js';
 import { TitleScene } from './scenes/title.js';
 import { PlainScene } from './scenes/plain.js';
 import { QinScene } from './scenes/qin.js';
+import { ObserverScene } from './scenes/observer.js';
 
 UI.init();
 const engine = new Engine(document.getElementById('app'));
 const input = new Input(engine.renderer.domElement);
 const audio = new AudioFX();
-const fp = new FirstPerson(engine.camera, input);
+const fp = new FirstPerson(engine.camera, input, audio);
+fp.engine = engine;
 
-const SCENES = { title: TitleScene, plain: PlainScene, qin: QinScene };
+const SCENES = { title: TitleScene, plain: PlainScene, qin: QinScene, observer: ObserverScene };
 const $ = id => document.getElementById(id);
 
 const game = {
@@ -33,24 +36,32 @@ const game = {
     UI.clearAll();
     Sched.clear();
     audio.ok && audio.silenceAll();
+    engine.camera.removeFromParent();
     if (this.scene) this.scene.dispose();
     engine.resetFX();
-    fp.enabled = false; fp.look = false; fp.roll = 0; fp.eyeOffset = 0;
+    fp.enabled = false; fp.look = false; fp.roll = 0; fp.eyeOffset = 0; fp.colliders = []; fp.onStep = null; fp.boundFn = null; fp.surfaceFn = () => 'sand'; fp.load = 0; fp.stamina = 1; fp.vel.set(0, 0, 0);
+    if (name !== 'title') { fp.hands ||= new Hands(engine.camera); fp.hands.setCarry(0); fp.hands.dry = 0; fp.hands.hidden = false; fp.hands.root.visible = true; } else if (fp.hands) fp.hands.root.visible = false;
     if (name === 'qin') this.civ = Math.max(this.civ, 184);
     const S = new SCENES[name](this);
     await S.init();
-    this.scene = S; this.sceneName = name;
-    engine.setScene(S.scene);
+    this.scene = S; this.sceneName = name; $('loading').classList.remove('show');
+    S.scene.add(engine.camera);
+    engine.setScene(S.scene, S.sky);
     input.active = name !== 'title';
     UI.showHUD(name !== 'title');
     // 预热一帧，避免着色器编译时卡顿出现在画面上
     S.update(0.016, this.time);
-    engine.renderer.compile(S.scene, engine.camera);
     engine.render(0.016, this.time);
     await wait(0.2);
     UI.fade(0, 1.6);
     this.busy = false;
     S.start();
+  },
+
+  /** 载入进度：让出主线程一帧，刷新进度条 */
+  async tick(k) {
+    const el = $('loading'); if (el) { el.classList.add('show'); el.querySelector('i').style.width = Math.round(k * 100) + '%'; }
+    await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
   },
 
   showEnding({ e1, e2, e3 }) {
@@ -71,7 +82,7 @@ window.__game = game; // 便于调试
 /* ---------- 标题界面 ---------- */
 async function boot(chapter) {
   audio.init();
-  UI.voice = $('opt-voice').checked;
+  UI.voice = $('opt-voice').checked; fp.sens = Number($('opt-sens').value); localStorage.setItem('tb.sens', String(fp.sens));
   engine.setQuality($('opt-hq').checked);
   game.playerId = ($('pid').value || '海人').trim();
   $('title-screen').classList.add('hidden');
@@ -82,7 +93,7 @@ async function boot(chapter) {
     'V 装具 ………………… 已连接',
     '感知同步 …………… 视觉 / 听觉 / 体感',
     `登录 ID …………… ${game.playerId}`,
-    `正在载入 ………… 第 ${chapter === 'qin' ? Math.max(game.civ, 184) : game.civ} 号文明`,
+    chapter === 'observer' ? '正在载入 ………… 观天者 · 生存' : `正在载入 ………… 第 ${chapter === 'qin' ? Math.max(game.civ, 184) : game.civ} 号文明`,
     '',
   ];
   for (const l of lines) {
@@ -96,12 +107,13 @@ async function boot(chapter) {
   b.classList.remove('show');
   game.goto(chapter);
 }
+$('opt-sens').value = String(fp.sens); const best = () => { const b = Number(localStorage.getItem('tb.best')) || 0; $('best').textContent = b ? `最佳 ${b} 天` : ''; }; best();
 document.querySelectorAll('[data-start]').forEach(btn => btn.addEventListener('click', () => boot(btn.dataset.start)));
 $('relogin').addEventListener('click', () => {
   game.civ += 1 + Math.floor(Math.random() * 30);
   localStorage.setItem('tb.civ', String(game.civ));
   $('ending').classList.remove('show', 'on');
-  engine.resetFX();
+  engine.resetFX(); best();
   game.goto('title').then(() => $('title-screen').classList.remove('hidden'));
 });
 

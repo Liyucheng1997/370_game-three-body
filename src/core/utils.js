@@ -123,15 +123,18 @@ export function setShadow(obj, cast = true, receive = true) {
   obj.traverse(o => { if (o.isMesh) { o.castShadow = cast; o.receiveShadow = receive; } });
 }
 
+/* 释放场景资源；标记为 shared 的材质 / 贴图（PBR 库、缓存模型）留给下次使用 */
 export function disposeTree(obj) {
   obj.traverse(o => {
-    if (o.geometry) o.geometry.dispose();
+    if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
     if (o.material) {
       const ms = Array.isArray(o.material) ? o.material : [o.material];
       for (const m of ms) {
-        for (const k in m) { const v = m[k]; if (v && v.isTexture) v.dispose(); }
+        if (m.userData.shared) continue;
+        for (const k in m) { const v = m[k]; if (v && v.isTexture && !v.userData.shared) v.dispose(); }
         m.dispose();
       }
     }
+    if (o.isInstancedMesh) o.dispose();
   });
 }

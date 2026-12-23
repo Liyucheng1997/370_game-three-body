@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { canvasTex, speckle, rand, clamp, lerp } from '../core/utils.js';
+import { pbrMat, PBR } from '../core/pbr.js';
 import { buildHead, handGeometry, foldedLathe, profileRadius, ribbon, Sleeve } from './anatomy.js';
 
 /* ======================= 纹理：玄衣纁裳、十二章纹 ======================= */
@@ -57,7 +58,7 @@ function drawAxe(g, x, y, s) { // 黼纹（斧形）
 }
 
 function upperRobeTex() {
-  return canvasTex(1024, 512, (g, w, h) => {
+  return canvasTex(2048, 1024, (g, w, h) => { g.scale(2, 2); w /= 2; h /= 2;
     const bg = g.createLinearGradient(0, 0, w, 0);
     for (let i = 0; i <= 8; i++) bg.addColorStop(i / 8, i % 2 ? '#141012' : '#0b0909');
     g.fillStyle = bg; g.fillRect(0, 0, w, h);
@@ -86,7 +87,7 @@ function upperRobeTex() {
   });
 }
 function skirtTex() {
-  return canvasTex(1024, 512, (g, w, h) => {
+  return canvasTex(2048, 1024, (g, w, h) => { g.scale(2, 2); w /= 2; h /= 2;
     g.fillStyle = '#5a0e0c'; g.fillRect(0, 0, w, h);
     for (let x = 0; x < w; x += 32) { // 褶
       const gr = g.createLinearGradient(x, 0, x + 32, 0);
@@ -104,7 +105,7 @@ function skirtTex() {
   });
 }
 function apronTex() {
-  return canvasTex(256, 512, (g, w, h) => {
+  return canvasTex(512, 1024, (g, w, h) => { g.scale(2, 2); w /= 2; h /= 2;
     g.fillStyle = '#6e1410'; g.fillRect(0, 0, w, h);
     speckle(g, w, h, 2500, ['#300605', '#a8352a'], 0.5, 1.5, 0.3);
     g.strokeStyle = '#e2b55a'; g.lineWidth = 8; g.strokeRect(14, 14, w - 28, h - 28);
@@ -114,7 +115,7 @@ function apronTex() {
   });
 }
 function capeTex() {
-  return canvasTex(512, 1024, (g, w, h) => {
+  return canvasTex(1024, 2048, (g, w, h) => { g.scale(2, 2); w /= 2; h /= 2;
     g.fillStyle = '#0b0809'; g.fillRect(0, 0, w, h);
     speckle(g, w, h, 8000, ['#251a14', '#000'], 0.6, 2, 0.4);
     for (let i = 0; i < 26; i++) drawCloud(g, rand(0, w), rand(0, h), rand(1.2, 2), 'rgba(214,162,74,.45)');
@@ -124,7 +125,7 @@ function capeTex() {
   });
 }
 function sleeveTex() {
-  return canvasTex(512, 256, (g, w, h) => {
+  return canvasTex(1024, 512, (g, w, h) => { g.scale(2, 2); w /= 2; h /= 2;
     g.fillStyle = '#0d0a0a'; g.fillRect(0, 0, w, h);
     speckle(g, w, h, 4000, ['#2a1e18', '#000'], 0.6, 1.8, 0.4);
     for (let i = 0; i < 12; i++) drawCloud(g, rand(0, w), rand(20, h - 60), rand(1, 1.5), 'rgba(214,162,74,.55)');
@@ -135,7 +136,7 @@ function sleeveTex() {
 }
 
 function collarTex() {
-  return canvasTex(64, 512, (g, w, h) => {
+  return canvasTex(128, 1024, (g, w, h) => { g.scale(2, 2); w /= 2; h /= 2;
     g.fillStyle = '#7d1612'; g.fillRect(0, 0, w, h);
     speckle(g, w, h, 600, ['#3a0806', '#b8402a'], 0.5, 1.5, 0.4);
     g.fillStyle = '#e2b55a'; g.fillRect(0, 0, 6, h); g.fillRect(w - 6, 0, 6, h);
@@ -144,7 +145,7 @@ function collarTex() {
   });
 }
 function shouTex() { // 绶：多色经纬织带
-  return canvasTex(128, 512, (g, w, h) => {
+  return canvasTex(256, 1024, (g, w, h) => { g.scale(2, 2); w /= 2; h /= 2;
     const cols = ['#1a1a24', '#8a1712', '#d9a63a', '#2a5a48', '#8a1712', '#1a1a24'];
     cols.forEach((c, i) => { g.fillStyle = c; g.fillRect(i * w / cols.length, 0, w / cols.length + 1, h); });
     g.globalAlpha = 0.25; for (let y = 0; y < h; y += 3) { g.fillStyle = y % 6 ? '#000' : '#fff'; g.fillRect(0, y, w, 1); } g.globalAlpha = 1;
@@ -170,7 +171,7 @@ export class QinShiHuang {
     this.pose = 0;           // 0=拄剑 1=举剑 2=剑指前方
     this.poseW = [1, 0, 0];  // 各姿态权重
     this.lookTarget = null;
-    this.glow = 0.4;
+    this.glow = 0.12;
     this.time = 0;
     this._mats();
     this._torso();
@@ -183,7 +184,8 @@ export class QinShiHuang {
   }
 
   _mats() {
-    const sheen = { sheen: 1, sheenRoughness: 0.45, sheenColor: new THREE.Color('#6a4524') };
+    const wn = (n, r) => PBR.tileNormal(n, r);
+    const sheen = { normalMap: wn('cloth', 7), normalScale: new THREE.Vector2(0.55, 0.55), envMapIntensity: 0.8, sheen: 1, sheenRoughness: 0.45, sheenColor: new THREE.Color('#6a4524') };
     this.M = {
       upper: new THREE.MeshPhysicalMaterial({ map: upperRobeTex(), roughness: 0.62, ...sheen }),
       skirt: new THREE.MeshPhysicalMaterial({ map: skirtTex(), roughness: 0.66, ...sheen, sheenColor: new THREE.Color('#a8402a') }),
@@ -194,14 +196,14 @@ export class QinShiHuang {
       skin: new THREE.MeshStandardMaterial({ color: '#a8775a', roughness: 0.72 }),
       beard: new THREE.MeshStandardMaterial({ color: '#1c1916', roughness: 0.9 }),
       hair: new THREE.MeshStandardMaterial({ color: '#0b0908', roughness: 0.75 }),
-      lacquer: new THREE.MeshStandardMaterial({ color: '#070606', roughness: 0.25, metalness: 0.2 }),
+      lacquer: new THREE.MeshPhysicalMaterial({ color: '#080606', roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.08 }),
       red: new THREE.MeshStandardMaterial({ color: '#8a1712', roughness: 0.5 }),
-      gold: new THREE.MeshStandardMaterial({ color: '#d9a640', roughness: 0.3, metalness: 0.95 }),
-      jade: new THREE.MeshStandardMaterial({ color: '#b9d6c0', roughness: 0.2, metalness: 0.05 }),
+      gold: new THREE.MeshStandardMaterial({ color: '#d29a3c', roughness: 0.34, metalness: 1, normalMap: wn('rock', 2), normalScale: new THREE.Vector2(0.12, 0.12) }),
+      jade: new THREE.MeshPhysicalMaterial({ color: '#a9cdb4', roughness: 0.16, clearcoat: 0.7, clearcoatRoughness: 0.12 }),
       eye: new THREE.MeshStandardMaterial({ color: '#1a0e06', emissive: new THREE.Color('#ffae3a'), emissiveIntensity: 0.4, roughness: 0.2 }),
       dark: new THREE.MeshStandardMaterial({ color: '#2a1410', roughness: 0.8 }),
       blade: new THREE.MeshStandardMaterial({ color: '#c9c2b0', metalness: 1, roughness: 0.22, emissive: new THREE.Color('#ffcf7a'), emissiveIntensity: 0 }),
-      bronze: new THREE.MeshStandardMaterial({ color: '#8a6a30', metalness: 0.9, roughness: 0.35 }),
+      bronze: pbrMat('bronze', { scale: 6 }),
     };
   }
 
@@ -211,9 +213,9 @@ export class QinShiHuang {
 
   _torso() {
     // 纁裳：底部百褶
-    this._add(foldedLathe(SKIRT, { segs: 96, folds: 22, amp: t => 0.01 + 0.035 * t, seed: 0.7, zScale: 0.84 }), this.M.skirt);
+    this._add(foldedLathe(SKIRT, { segs: 260, folds: 22, amp: t => 0.01 + 0.035 * t, seed: 0.7, zScale: 0.84 }), this.M.skirt);
     // 玄衣：腰间收束的褶皱
-    this._add(foldedLathe(UPPER, { segs: 80, folds: 11, amp: t => 0.006 + 0.03 * Math.pow(t, 3), seed: 2.1, zScale: 0.78 }), this.M.upper);
+    this._add(foldedLathe(UPPER, { segs: 200, folds: 11, amp: t => 0.006 + 0.03 * Math.pow(t, 3), seed: 2.1, zScale: 0.78 }), this.M.upper);
     // 交领（右衽）：立体镶边
     const cm = new THREE.MeshPhysicalMaterial({ map: collarTex(), roughness: 0.55, sheen: 1, sheenColor: new THREE.Color('#d06040'), side: THREE.DoubleSide });
     const path = (a0, y0, a1, y1, n = 18) => Array.from({ length: n }, (_, i) => { const t = i / (n - 1); return surf(UPPER, lerp(a0, a1, t), lerp(y0, y1, t) + Math.sin(t * Math.PI) * 0.025); });
@@ -277,7 +279,7 @@ export class QinShiHuang {
     this.body.add(H); this.head = H;
     const M = this.M, add = (g, m, x, y, z) => this._add(g, m, x, y, z, H);
     const head = buildHead({
-      skin: '#a8775a', hair: '#0d0b0a', iris: '#7a4410', style: 'cap', beard: 'long', glow: 0.6, seed: 11,
+      skin: '#a8775a', hair: '#0d0b0a', iris: '#7a4410', style: 'cap', beard: 'long', glow: 0.25, seed: 11,
       face: { jaw: 0.86, w: 0.76, brow: 1.4, browAngle: 1.1, browThick: 1.3, cheek: 1.2, nose: 1.15, lips: 0.95, chin: 1.1, age: 0.55, stubble: 0.45 },
     });
     H.add(head.group);
@@ -303,7 +305,7 @@ export class QinShiHuang {
     // 十二旒（前后各十二串，每串十二颗五彩玉珠）
     const N = 12, PER = 10;
     this.beadInfo = { N, PER, sp: 0.0165 };
-    this.beads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0046, 8, 6), new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.1 }), N * PER * 2);
+    this.beads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0046, 14, 10), new THREE.MeshPhysicalMaterial({ roughness: 0.18, clearcoat: 0.8 }), N * PER * 2);
     let k = 0;
     for (let side = 0; side < 2; side++) for (let i = 0; i < N; i++) for (let j = 0; j < PER; j++) {
       this.beads.setColorAt(k++, BEAD_COLORS[(j + i) % 5]);
@@ -335,7 +337,7 @@ export class QinShiHuang {
       hand.position.y = -0.585; hand.rotation.y = side * Math.PI / 2; hand.scale.setScalar(1.05);
       g.add(hand);
       // 宽大的袖子：随手臂姿态与重力实时变形
-      const sl = new Sleeve(this.M.sleeve, { r0: 0.08, r1: 0.205, sag: 0.32, len: 0.6, NS: 14, NR: 20 });
+      const sl = new Sleeve(this.M.sleeve, { r0: 0.08, r1: 0.205, sag: 0.32, len: 0.6, NS: 26, NR: 44 });
       this.body.add(sl.mesh);
       const sleeve = sl.mesh;
       return { g, hand, sleeve, sl, q: new THREE.Quaternion(), side };
@@ -372,7 +374,7 @@ export class QinShiHuang {
 
   _cape() {
     const W = 0.78, L = 1.42;
-    const geo = new THREE.PlaneGeometry(W, L, 10, 18);
+    const geo = new THREE.PlaneGeometry(W, L, 34, 54);
     geo.translate(0, -L / 2, 0);
     this.capeBase = Float32Array.from(geo.attributes.position.array);
     this.capeGeo = geo;
@@ -409,8 +411,8 @@ export class QinShiHuang {
     this.sword.quaternion.copy(qDown).slerp(qAlong, 1 - this.poseW[0]);
     this.sword.position.copy(handPos);
     const raised = 1 - this.poseW[0];
-    this.M.blade.emissiveIntensity = raised * (1.6 + Math.sin(t * 3) * 0.4);
-    this.M.eye.emissiveIntensity = this.glow * (0.8 + 0.2 * Math.sin(t * 1.3)) + raised * 1.5;
+    this.M.blade.emissiveIntensity = raised * 0.12;
+    this.M.eye.emissiveIntensity = this.glow * (0.8 + 0.2 * Math.sin(t * 1.3)) + raised * 0.2;
 
     // 呼吸
     this.body.scale.y = 1 + Math.sin(t * 0.8) * 0.004;
@@ -458,7 +460,7 @@ export class QinShiHuang {
       const wave = Math.sin(t * 2.1 * wind + d * 5 + x * 3) * 0.06 * d * wind + Math.sin(t * 3.3 + d * 9 - x * 5) * 0.02 * d;
       pos[i] = xs + Math.sin(t * 1.1 + d * 3) * 0.03 * d;
       pos[i + 1] = y * lerp(1, 0.97, d);
-      pos[i + 2] = -(x * x) * 0.9 * (1 - d * 0.5) + 0.25 * Math.pow(d, 1.2) + wave + 0.06;
+      pos[i + 2] = Math.sin(x * 38 + Math.sin(d * 4 + t * 0.6)) * 0.014 * d - (x * x) * 0.9 * (1 - d * 0.5) + 0.25 * Math.pow(d, 1.2) + wave + 0.06;
     }
     this.capeGeo.attributes.position.needsUpdate = true;
     this.capeGeo.computeVertexNormals();

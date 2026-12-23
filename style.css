@@ -134,3 +134,29 @@ kbd { display: inline-block; min-width: 26px; padding: 1px 7px; margin: 0 3px; b
   border: 1px solid #e8c27a; padding: 12px 36px; opacity: 0; transition: opacity 2s 4s, background .3s; }
 #ending.on button { opacity: 1; }
 #ending button:hover { background: rgba(216,69,46,.5); }
+
+/* ---------- 载入进度 ---------- */
+#loading { position: fixed; left: 50%; bottom: 12%; transform: translateX(-50%); z-index: 95; opacity: 0; transition: opacity .4s; pointer-events: none; text-align: center; color: rgba(255,240,215,.7); font-size: 13px; letter-spacing: .4em; }
+#loading.show { opacity: 1; }
+#loading b { display: block; width: 260px; height: 2px; margin-top: 12px; background: rgba(255,255,255,.14); }
+#loading i { display: block; height: 100%; width: 0; background: #e8c78a; transition: width .15s linear; }
+
+/* ---------- 交互、体征、推演 ---------- */
+#interact { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; opacity: 0; transition: opacity .16s; font-size: 16px; letter-spacing: .08em; color: #fff3dc; text-shadow: 0 1px 6px #000; }
+#interact.show { opacity: 1; }
+#interact svg { width: 44px; height: 44px; transform: rotate(-90deg); display: none; }
+#interact.hold svg { display: block; }
+#interact circle { fill: rgba(0,0,0,.35); stroke: rgba(255,255,255,.22); stroke-width: 3; }
+#interact .p { fill: none; stroke: #f0c778; stroke-dasharray: 125.7; stroke-dashoffset: 125.7; }
+#interact kbd { font-size: 15px; } #interact.hold kbd { position: absolute; left: 22px; transform: translateX(-50%); background: none; border: 0; box-shadow: none; padding: 0; color: #fff; }
+#vitals { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); width: 230px; opacity: 0; transition: opacity .5s; }
+#vitals.show { opacity: 1; }
+#vitals .v { height: 3px; margin-top: 6px; background: rgba(0,0,0,.42); } #vitals i { display: block; height: 100%; margin: 0 auto; }
+#vitals .st i { background: #e9dfc8; } #vitals .hp i { background: #e0543a; } #vitals .low i { animation: vblink .5s infinite alternate; } @keyframes vblink { to { opacity: .35; } }
+#toast { position: absolute; left: 24px; top: 34%; display: flex; flex-direction: column; gap: 8px; }
+#toast div { opacity: 0; transform: translateX(-16px); transition: all .4s; padding: 8px 16px; background: linear-gradient(90deg, rgba(20,12,8,.78), rgba(20,12,8,0)); border-left: 2px solid #e0b060; color: #ffeed0; font-size: 14px; letter-spacing: .05em; }
+#toast div.on { opacity: 1; transform: none; } #toast .bad { border-color: #e0543a; } #toast .good { border-color: #7fc79a; }
+#forecast { position: absolute; right: 24px; top: 236px; width: 340px; padding: 10px 12px 8px; background: rgba(12,9,8,.56); border: 1px solid rgba(232,199,138,.24); display: none; }
+#forecast.show { display: block; } #forecast canvas { width: 100%; display: block; } #forecast .fh { display: flex; justify-content: space-between; font-size: 12px; color: #cbb893; margin-bottom: 6px; } #forecast b { color: #f0d9a8; letter-spacing: .2em; }
+.ts-btns em { font-style: normal; font-size: 12px; opacity: .65; margin-left: 10px; } .ts-opts input[type=range] { width: 150px; vertical-align: middle; accent-color: #d08a4a; }
+#crosshair.focus { width: 22px; height: 22px; background: none; border: 1.5px solid rgba(255,220,150,.9); }
