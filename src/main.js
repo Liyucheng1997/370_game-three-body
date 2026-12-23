@@ -2,6 +2,7 @@ import { Engine } from './core/engine.js';
 import { Input, FirstPerson } from './core/input.js';
 import { UI } from './core/ui.js';
 import { AudioFX } from './core/audio.js';
+import { Voice } from './core/voice.js';
 import { Hands } from './models/hands.js';
 import { Sched, wait } from './core/utils.js';
 import { TitleScene } from './scenes/title.js';
@@ -13,6 +14,7 @@ UI.init();
 const engine = new Engine(document.getElementById('app'));
 const input = new Input(engine.renderer.domElement);
 const audio = new AudioFX();
+const voice = UI.voice = new Voice(audio);
 const fp = new FirstPerson(engine.camera, input, audio);
 fp.engine = engine;
 
@@ -42,6 +44,7 @@ const game = {
     fp.enabled = false; fp.look = false; fp.roll = 0; fp.eyeOffset = 0; fp.colliders = []; fp.onStep = null; fp.boundFn = null; fp.surfaceFn = () => 'sand'; fp.load = 0; fp.stamina = 1; fp.vel.set(0, 0, 0);
     if (name !== 'title') { fp.hands ||= new Hands(engine.camera); fp.hands.setCarry(0); fp.hands.dry = 0; fp.hands.hidden = false; fp.hands.root.visible = true; } else if (fp.hands) fp.hands.root.visible = false;
     if (name === 'qin') this.civ = Math.max(this.civ, 184);
+    voice.preload(name);
     const S = new SCENES[name](this);
     await S.init();
     this.scene = S; this.sceneName = name; $('loading').classList.remove('show');
@@ -82,7 +85,7 @@ window.__game = game; // 便于调试
 /* ---------- 标题界面 ---------- */
 async function boot(chapter) {
   audio.init();
-  UI.voice = $('opt-voice').checked; fp.sens = Number($('opt-sens').value); localStorage.setItem('tb.sens', String(fp.sens));
+  voice.on = $('opt-voice').checked; fp.sens = Number($('opt-sens').value); localStorage.setItem('tb.sens', String(fp.sens));
   engine.setQuality($('opt-hq').checked);
   game.playerId = ($('pid').value || '海人').trim();
   $('title-screen').classList.add('hidden');

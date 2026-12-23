@@ -108,8 +108,8 @@ export class ObserverScene extends PlainScene {
     const L = this.lostV; if (L) { if (L.mode !== 'lost') { this.lostV = null; UI.marker(null); } else { UI.marker(L.root.position.clone().add(V3(0, 2.3, 0)), '走失的族人'); if (L.root.position.distanceTo(this.game.fp.pos) < 3) { L.mode = 'follow'; L.setAct(null); this.game.audio.blip(660); UI.toast('对方跟上了你，带回村子'); } } }
   }
   _collapse() {
-    if (this._down) return; this._down = true; this.playerHeat = 0.99; const g = this.game; g.fp.enabled = false; UI.say('', '你眼前一黑，栽倒在地……', { who: 'sys' });
-    UI.fade(1, 1.1).then(() => { for (const k in this.res) this.res[k] = Math.max(0, this.res[k] - 8); const p = this.granary.localToWorld(V3(0, 0, 3.4)); g.fp.setPose(p, this.granary.rotation.y + Math.PI, 0); this.playerHeat = 0.25; this._down = false; UI.fade(0, 1.6); UI.hideSay(); UI.toast('族人把你拖回了干仓，耗去一些储备', 'bad'); });
+    if (this._down) return; this._down = true; this.playerHeat = 0.99; const g = this.game; g.fp.enabled = false;
+    Promise.all([UI.say('', '你眼前一黑，栽倒在地……', { who: 'sys' }), UI.fade(1, 1.1)]).then(() => { for (const k in this.res) this.res[k] = Math.max(0, this.res[k] - 8); const p = this.granary.localToWorld(V3(0, 0, 3.4)); g.fp.setPose(p, this.granary.rotation.y + Math.PI, 0); this.playerHeat = 0.25; this._down = false; UI.fade(0, 1.6); UI.hideSay(); UI.toast('族人把你拖回了干仓，耗去一些储备', 'bad'); });
   }
 
   /* ---------------- 流程 ---------------- */
@@ -118,7 +118,7 @@ export class ObserverScene extends PlainScene {
     UI.setKeys([['F', '召回 / 放出族人'], ['1 2 3', '调整分工'], ['E', '劳作 / 交互'], ['Shift', '奔跑']]); this._forecast(); UI.forecast(true); this.live = true; this._assign();
     await UI.card('观天者', `在三颗太阳下带领族人撑过 ${GOAL} 天`, 3.2);
     UI.setObjective('登上观天台，用准星对准太阳保持片刻，记录方位'); UI.marker(V3(OBS.x, 4.8, OBS.z), '观天台');
-    say('我是阿衡，替大家守着观天台。右边那条曲线是我推演的气温，色带越宽，越靠不住。').then(() => say('到台上对准太阳多记几笔，推演就会准起来。曲线碰到红区或蓝区之前，记得喊大家进屋。')).then(() => say('屋里也要靠储备撑着：酷热耗水，严寒耗柴。缺什么，你就让人去干什么。')).then(() => UI.hideSay());
+    say('我是阿衡，替大家守着观天台。右边那条曲线是我推演的气温，色带越宽，越靠不住。').then(cut => cut || say('到台上对准太阳多记几笔，推演就会准起来。曲线碰到红区或蓝区之前，记得喊大家进屋。')).then(cut => cut || say('屋里也要靠储备撑着：酷热耗水，严寒耗柴。缺什么，你就让人去干什么。')).then(cut => cut || UI.hideSay());
   }
   _end(win) {
     if (this.over) return; this.over = true; this.live = false; const d = Math.floor(this.day), best = Number(localStorage.getItem('tb.best')) || 0; if (d > best) localStorage.setItem('tb.best', String(d)); this.game.audio.silenceAll();

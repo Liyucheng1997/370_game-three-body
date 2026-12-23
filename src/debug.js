@@ -2,7 +2,7 @@
 const g = window.__game;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 window.__boot = async (name) => {
-  g.ui.voice = false;
+  g.ui.voice.on = false;
   document.getElementById('title-screen').classList.add('hidden');
   for (let i = 0; i < 40 && g.busy; i++) { window.__step(2); await sleep(60); }
   g.goto(name);

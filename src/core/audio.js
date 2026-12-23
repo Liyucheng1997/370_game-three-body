@@ -1,4 +1,4 @@
-/* 全部声音由 WebAudio 实时合成，不依赖任何音频文件 */
+/* 音乐与音效全部由 WebAudio 实时合成；角色配音见 voice.js */
 export class AudioFX {
   init() {
     if (this.ctx) { this.ctx.resume(); return; }
@@ -87,6 +87,8 @@ export class AudioFX {
     this._ramp(this.drone.g.gain, v * 0.22, 2);
     if (chord) chord.forEach((fr, i) => this.drone.osc[i] && this._ramp(this.drone.osc[i].frequency, fr, 3));
   }
+  /** 有人说话时压低环境声，k = 1 恢复 */
+  duck(k) { if (this.ok) this._ramp(this.bus.gain, k, k < 1 ? 0.3 : 1.2); }
   muffle(on) { if (this.ok) this._ramp(this.lp.frequency, on ? 380 : 20000, 0.6); }
   silenceAll() { this.setWind(0); this.setHeat(0); this.setFlutter(0); this.setDrone(0); this.setFire(0); this.setSand(0); }
 

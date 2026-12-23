@@ -3,18 +3,8 @@ import * as THREE from 'three';
 const $ = id => document.getElementById(id);
 const _v = new THREE.Vector3();
 
-/* 角色语音参数（浏览器自带 TTS） */
-const VOICES = {
-  qin: { pitch: 0.15, rate: 0.78, volume: 1 },
-  king: { pitch: 0.7, rate: 0.92 },
-  newton: { pitch: 1.0, rate: 1.0 },
-  neumann: { pitch: 1.25, rate: 1.05 },
-  sys: { pitch: 1.1, rate: 1.0 },
-  folk: { pitch: 1.3, rate: 1.05 },
-};
-
 export const UI = {
-  voice: true,
+  voice: null, // 由 main.js 注入 Voice
   _say: null,
   _labels: [],
   _marker: null,
@@ -28,16 +18,6 @@ export const UI = {
       labels: $('labels'), card: $('card'), cardT1: document.querySelector('#card .t1'), cardT2: document.querySelector('#card .t2'),
       inter: $('interact'), interP: document.querySelector('#interact .p'), interT: document.querySelector('#interact span'), vit: $('vitals'), st: document.querySelector('#vitals .st i'), hp: document.querySelector('#vitals .hp i'), fc: $('forecast'), fcH: document.querySelector('#forecast .fh span'), fcC: document.querySelector('#forecast canvas'), toastEl: $('toast'), fade: $('fade'), term: $('terminal'), gate: $('gatepanel'), boot: $('boot'),
     };
-    this.zhVoice = null;
-    if ('speechSynthesis' in window) {
-      const pickVoice = () => {
-        const vs = speechSynthesis.getVoices();
-        this.zhVoice = vs.find(v => /zh[-_]CN/i.test(v.lang) && /Yunxi|Yunjian|Kangkang|male|男/i.test(v.name))
-          || vs.find(v => /zh[-_]CN/i.test(v.lang)) || vs.find(v => /^zh/i.test(v.lang)) || null;
-      };
-      pickVoice();
-      speechSynthesis.onvoiceschanged = pickVoice;
-    }
   },
 
   showHUD(on) { this.el.hud.classList.toggle('hidden', !on); },
@@ -63,23 +43,7 @@ export const UI = {
     p.innerHTML = html; p.classList.add('show'); p.classList.toggle('urgent', urgent);
   },
 
-  speak(text, who) {
-    if (!this.voice || !('speechSynthesis' in window)) return null;
-    try {
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text.replace(/[「」『』…—]/g, '，'));
-      u.lang = 'zh-CN';
-      if (this.zhVoice) u.voice = this.zhVoice;
-      const v = VOICES[who] || VOICES.sys;
-      u.pitch = v.pitch; u.rate = v.rate; u.volume = v.volume ?? 0.9;
-      const st = { done: false };
-      u.onend = u.onerror = () => (st.done = true);
-      speechSynthesis.speak(u);
-      return st;
-    } catch (_) { return null; }
-  },
-
-  /* 对白：打字机效果，空格跳过；返回 Promise */
+  /* 对白：打字机效果，空格跳过；返回 Promise，值为 true 表示被别的对白打断 */
   say(speaker, text, opts = {}) {
     const { who = 'sys', cls = '', dur = null, hold = false } = opts;
     if (this._say) this._say.finish(true);
@@ -90,24 +54,26 @@ export const UI = {
     el.text.textContent = '';
     const chars = [...text];
     const total = dur ?? (1.4 + chars.length * 0.2);
-    const speech = this.speak(text, who);
+    const speech = this.voice ? this.voice.speak(speaker, text) : null;
     return new Promise(resolve => {
       const st = {
-        t: 0, typed: false,
+        t: 0, typed: false, quiet: 0,
         tick: dt => {
           st.t += dt;
           const n = Math.min(chars.length, Math.floor(st.t * 26));
           if (!st.typed) { el.text.textContent = chars.slice(0, n).join(''); if (n >= chars.length) st.typed = true; }
-          const speechDone = !speech || speech.done || st.t > total + 6;
-          if (!hold && st.t >= total && speechDone) st.finish();
+          // 有配音就跟着配音走，念完稍停再换下一句；没有配音才按字数估时
+          const voiced = speech && speech.state !== 'fail' && !(speech.state === 'loading' && st.t > total);
+          if (voiced && speech.state === 'done') st.quiet += dt;
+          if (!hold && (voiced ? st.typed && st.quiet > 0.45 || st.t > total + 12 : st.t >= total)) st.finish();
         },
         skip: () => { if (!st.typed) { st.typed = true; el.text.textContent = text; } else st.finish(); },
         finish: (silent) => {
           if (this._say !== st) return;
           this._say = null;
-          if (speech && 'speechSynthesis' in window) speechSynthesis.cancel();
+          if (speech) speech.stop();
           el.text.textContent = text;
-          resolve();
+          resolve(!!silent);
           if (!silent) {/* 保留字幕直到下一句或 hideSay */}
         },
       };
@@ -191,7 +157,7 @@ export const UI = {
 
   clearAll() {
     // 切换场景：丢弃正在等待的对白（不 resolve，旧剧本就此停止）
-    if (this._say && 'speechSynthesis' in window) speechSynthesis.cancel();
+    if (this.voice) this.voice.stop();
     this._say = null;
     this.el.sub.className = ''; this.prompt(null); this.setObjective(''); this.setEra(''); this.setSunLine(''); this.setTemp(null);
     this.setStat(''); this.setKeys([]); this.terminal(null); this.gate(null); this.marker(null); this.labels([]); this.interact(null); this.forecast(false); this.el.vit.classList.remove('show'); this.el.toastEl.innerHTML = '';

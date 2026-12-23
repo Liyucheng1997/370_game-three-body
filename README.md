@@ -1,6 +1,6 @@
 # 三体 · 虚拟现实游戏（Three.js）
 
-纯程序化建模 + 实时合成音效：没有任何外部模型、贴图或音频文件，所有内容都在载入时现场生成。
+纯程序化建模 + 实时合成音效：没有任何外部模型、贴图或音效文件，都在载入时现场生成。唯一的预制素材是角色配音，由 Edge TTS 合成。
 
 ## 运行
 
@@ -31,6 +31,7 @@ npm start
 - `src/core/engine.js` 渲染管线：HDR、接触阴影、空气透视、体积光、沙尘、泛光、AgX 调色
 - `src/core/pbr.js` GPU 烘焙的 PBR 材质库（沙、龟裂泥、岩石、夯土、木、茅草、青铜、麻布、札甲、皮肤……）
 - `src/core/input.js` 第一人称身体：惯性、坡度、体力、跳跃下蹲、步伐镜头
+- `src/core/voice.js` 角色配音播放；台词表与音色在 `tools/voice.py`，改台词后运行 `python tools/voice.py` 重新生成 `assets/voice`（需要 `pip install edge-tts` 和 ffmpeg）
 - `src/models/sculpt.js` SDF 雕刻器（窄带 Surface Nets），`anatomy.js` / `humanoid.js` 用它生成头、手、衣着并绑定骨骼
 - `src/models/structures.js` 建筑与道具，`src/world/scatter.js` 岩石、枯草、枯树、脚印
 - `src/world/sky.js` 大气散射（最多三颗太阳）、云、银河与环境光
